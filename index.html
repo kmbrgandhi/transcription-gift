@@ -1,348 +1,237 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chinese songs, two notations</title>
-<meta name="claude:search" content="A page that shows four classic Chinese songs in two kinds of music notation: numbered notation (jianpu, 简谱) and staff notation (五线谱). Pick a song and press play: the current note lights up in both notations and in a moving piano-roll strip. Red and white sheet-music look. Also called a songbook, score viewer or jianpu and staff comparison.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@700&display=swap" rel="stylesheet">
+<title>Find the beat</title>
+<meta name="description" content="Find the tempo, beats, bars and time signature of a song. Let the page listen through the microphone, or choose a song file. Everything runs on your device.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23a8191f'/%3E%3Ccircle cx='17' cy='32' r='8' fill='%23fff'/%3E%3Ccircle cx='38' cy='32' r='5' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='53' cy='32' r='5' fill='%23fff' opacity='.7'/%3E%3C/svg%3E">
+<script>
+// Turn on cross-origin isolation through sw.js, so the analysis can use several cores.
+(function () {
+  if (self.crossOriginIsolated || !("serviceWorker" in navigator) || !window.isSecureContext) return;
+  navigator.serviceWorker.register("sw.js").then(function () {
+    function reloadOnce() {
+      try {
+        if (sessionStorage.getItem("coi-reloaded")) return;
+        sessionStorage.setItem("coi-reloaded", "1");
+      } catch (e) { return; }
+      location.reload();
+    }
+    if (navigator.serviceWorker.controller) reloadOnce();
+    else navigator.serviceWorker.addEventListener("controllerchange", reloadOnce);
+  }).catch(function () {});
+})();
+</script>
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#141011);--ink:light-dark(#1c1616,#f3ecea);--soft:light-dark(#6b5f5d,#b9aca9);
---red:light-dark(#a8191f,#7d1317);--red2:light-dark(#f7e4e2,#2a1718);--gold:#d99a00;--line:light-dark(#e6dcda,#3a2e2e);
---panel:light-dark(#fbf7f6,#1c1617);--note:light-dark(#a8191f,#ff7a73)}
+--red:light-dark(#a8191f,#8f161b);--redink:light-dark(#a8191f,#ff7a73);--gold:#d99a00;--line:light-dark(#e6dcda,#3a2e2e);
+--panel:light-dark(#fbf7f6,#1c1617);--wave:light-dark(#e9dfdd,#3b3031)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
-.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1240px;margin:0 auto}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
 header{background:var(--red);color:#fff}
-h1{font:700 clamp(32px,5vw,50px)/1.05 "Noto Serif SC",serif;margin:0 0 8px}
-header p{margin:0 0 18px;opacity:.92;max-width:62ch}
-#chips{display:flex;flex-wrap:wrap;gap:10px}
-#chips button{font:inherit;color:#fff;background:transparent;border:1.5px solid rgba(255,255,255,.55);border-radius:999px;min-height:44px;padding:6px 16px;cursor:pointer}
-#chips button b{font:700 19px/1 "Noto Serif SC",serif;margin-right:8px}
-#chips button[aria-pressed=true]{background:#fff;color:var(--red);border-color:#fff}
-button:focus-visible,input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
-.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:end;margin-bottom:16px}
-.top h2{font:700 clamp(34px,5vw,48px)/1.05 "Noto Serif SC",serif;margin:0}
-.top h2 small{display:block;font:500 17px/1.4 "Noto Sans SC",sans-serif;color:var(--soft);margin-top:6px}
-.about{color:var(--soft);margin:6px 0 0;max-width:70ch}
-.about a{color:inherit}
+h1{font:700 clamp(34px,5.5vw,52px)/1.05 "Songti SC","Noto Serif SC",Georgia,serif;margin:0 0 10px}
+h1 span{font-weight:400;opacity:.85;margin-left:.3em}
+header p{margin:0 0 18px;max-width:62ch;opacity:.95}
+.go{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.big{display:inline-flex;align-items:center;gap:10px;font-family:inherit;font-weight:600;font-size:18px;line-height:1;min-height:56px;padding:0 24px;border-radius:999px;border:2px solid #fff;cursor:pointer;background:#fff;color:#a8191f}
+.big.alt{background:transparent;color:#fff}
+.big svg{width:22px;height:22px;flex:none}
+.big[disabled],.big[aria-disabled=true]{opacity:.5;cursor:default}
+.link{font:inherit;color:#fff;background:none;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px;padding:0 6px}
+header .small{font-size:14px;opacity:.85;margin:14px 0 0}
+button:focus-visible,label:focus-within,.seg input:focus-visible+span,canvas:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#file{position:absolute;width:1px;height:1px;opacity:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px clamp(14px,2.5vw,26px);margin-bottom:16px}
+.panel h2{margin:0;font:700 clamp(24px,3.4vw,32px)/1.15 "Songti SC","Noto Serif SC",Georgia,serif}
+.sub{color:var(--soft);margin:4px 0 0}
+#err{border-color:var(--redink);color:var(--ink)}
+#err b{color:var(--redink)}
+.bar{height:10px;border-radius:99px;background:var(--wave);overflow:hidden;margin:14px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--redink);transition:width .2s}
+.bar.spin i{width:30%;animation:slide 1.2s ease-in-out infinite}
+@keyframes slide{0%{margin-left:-30%}100%{margin-left:100%}}
+#recTime{font:700 clamp(44px,8vw,64px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:8px 0}
+#level{height:14px}
+#level i{background:var(--gold);transition:width .08s}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.btn{font-family:inherit;font-weight:600;font-size:16px;line-height:1;min-height:48px;padding:0 20px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.main{background:var(--redink);border-color:var(--redink);color:#fff}
+:root[data-theme=dark] .btn.main{color:#1c1616}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.main{color:#1c1616}}
+.top{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px;padding:0}
+.figs div{border-top:2px solid var(--line);padding-top:8px}
+.figs dt{color:var(--soft);font-size:14px}
+.figs dd{margin:0;font:700 clamp(30px,5vw,44px)/1.1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.figs dd small{font-size:.42em;font-weight:500;color:var(--soft);margin-left:.25em}
+@media(max-width:560px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stage{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 26px;align-items:center}
+@media(max-width:700px){.stage{grid-template-columns:minmax(0,1fr)}}
+#pulse{display:flex;gap:clamp(10px,2vw,18px);align-items:center}
+#pulse b{display:grid;place-items:center;width:clamp(54px,9vw,84px);aspect-ratio:1;border-radius:50%;border:2px solid var(--line);font:700 clamp(22px,3.5vw,32px)/1 system-ui,sans-serif;color:var(--soft);transition:background .12s,color .12s,border-color .12s,transform .12s}
+#pulse b.d{border-width:3px}
+#pulse b.on{background:var(--gold);border-color:var(--gold);color:#1c1616;transform:scale(1.08)}
+#pulse b.d.on{background:var(--redink);border-color:var(--redink);color:#fff}
+#barno{margin-top:8px;color:var(--soft);font-variant-numeric:tabular-nums}
+#lane{display:block;width:100%;height:150px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+#over{display:block;width:100%;height:44px;margin-top:10px;border-radius:8px;cursor:pointer;touch-action:none}
 .ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#play{min-width:120px}
 .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden}
 .seg label{position:relative}
 .seg input{position:absolute;opacity:0;inset:0}
-.seg span{display:inline-flex;align-items:center;min-height:42px;padding:0 14px;cursor:pointer;white-space:nowrap}
+.seg span{display:inline-flex;align-items:center;min-height:46px;padding:0 14px;cursor:pointer;white-space:nowrap}
 .seg input:checked+span{background:var(--ink);color:var(--bg)}
-#play{font:500 17px/1 "Noto Sans SC",system-ui,sans-serif;min-height:48px;min-width:120px;padding:0 20px;border:0;border-radius:999px;background:var(--red);color:#fff;cursor:pointer}
-#play[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px clamp(12px,2vw,22px);margin-top:14px}
-.ph{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin-bottom:8px}
-.ph h3{margin:0;font:700 19px/1.3 "Noto Serif SC",serif}
-.ph span{color:var(--soft);font-size:15px}
-#roll{display:block;width:100%;height:120px}
-#roll .nt{fill:var(--note)}#roll .nt.on{fill:var(--gold)}#roll .bl{stroke:var(--line)}#roll .phd{stroke:var(--gold);stroke-width:2}
-.v-jp #stp,.v-st #jpp{display:none}
-/* jianpu */
-#jp{display:flex;flex-wrap:wrap;row-gap:14px;font-size:22px}
-.bar{position:relative;display:inline-flex;align-items:flex-start;padding:0 .45em;border-right:1.5px solid currentColor;gap:.32em}
-.bar.fin{border-right:4px double currentColor}
-.g{display:inline-flex}
-.s{display:inline-flex;flex-direction:column;align-items:stretch;min-width:1.05em;text-align:center;border-radius:4px}
-.s .t,.s .b{display:flex;justify-content:center;height:1em;font-size:.6em;line-height:.6em;letter-spacing:-.1em}.s .t{align-items:flex-end}.s .b{align-items:flex-start}
-.s .d{font-weight:500;line-height:1.15;padding-bottom:.42em;white-space:nowrap}
-.s.u1 .d{background:linear-gradient(currentColor,currentColor) 0 calc(100% - .28em)/100% 1.5px no-repeat}
-.s.u2 .d{background:linear-gradient(currentColor,currentColor) 0 calc(100% - .28em)/100% 1.5px no-repeat,linear-gradient(currentColor,currentColor) 0 calc(100% - .08em)/100% 1.5px no-repeat}
-.s .l{font-size:.68em;line-height:1.5;height:1.5em;white-space:nowrap}
-.s .l.py{font-size:.52em;color:var(--soft)}
-.s.on{background:var(--gold);color:#1c1616}
-.s.on .l.py{color:#1c1616}
-.rep{font-weight:700;align-self:flex-start;padding-top:.5em}
-.slur{position:absolute;top:0;height:.38em;border:1.5px solid currentColor;border-bottom:0;border-radius:50%/100% 100% 0 0;pointer-events:none}
-#jphead{font-size:17px;margin-bottom:10px}
-#jphead b{font-size:19px}
-/* staff */
-#staff{color:var(--ink);overflow-x:auto}
-#staff svg{max-width:100%}#staff svg path:not([fill=none]),#staff svg text{fill:currentColor}
-#staff .abcjs-note.on,#staff .abcjs-note.on *,#staff .abcjs-rest.on,#staff .abcjs-rest.on *{fill:var(--gold);stroke:var(--gold)}
-/* legend */
-.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:8px}
-.legend div{display:flex;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
-.legend .ex{font-size:22px;display:flex}
-.legend p{margin:0;font-size:15px;line-height:1.4}
-h2.sec{font:700 clamp(26px,3.5vw,34px)/1.1 "Noto Serif SC",serif;margin:0 0 6px}
-.note{color:var(--soft);font-size:15px;max-width:75ch}
-footer{border-top:1px solid var(--line)}
-footer ul{padding-left:1.2em;margin:8px 0 0}
-footer li{margin:4px 0;font-size:15px;color:var(--soft)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--soft);font-size:14px;margin:8px 0 0}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px;background:var(--soft)}
+.legend i.d{background:var(--redink);height:4px}
+.legend i.p{background:var(--gold);width:3px;height:14px}
+.note{color:var(--soft);font-size:15px;margin:14px 0 0;max-width:75ch}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 28px}
+@media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cols h3{margin:0 0 6px;font-size:17px}
+.cols p{margin:0;color:var(--soft)}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 40px;margin-top:16px}
+@media(max-width:800px){.cols2{grid-template-columns:minmax(0,1fr)}}
+.cols2 h3{margin:0 0 4px;font-size:17px}
+.meter{display:grid;grid-template-columns:minmax(7em,auto) minmax(0,1fr) 3.4em;gap:6px 10px;align-items:center;margin:10px 0 0;font-size:15px}
+.meter span{height:12px;border-radius:99px;background:var(--wave);overflow:hidden}
+.meter span i{display:block;height:100%;background:var(--redink)}
+.meter output{text-align:right;font-variant-numeric:tabular-nums}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:14px}
 footer a{color:inherit}
-@media(max-width:640px){.top{grid-template-columns:minmax(0,1fr)}#jp{font-size:19px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+footer p{margin:0 0 6px}
+.empty #pulse b{opacity:.55}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<header class="band"><div class="wrap">
-<h1>Chinese songs, two notations</h1>
-<p>Four songs you already know, each written two ways: 简谱 (numbered notation) and 五线谱 (staff notation). Press play: the note you hear lights up in both.</p>
-<div id="chips" role="group" aria-label="Songs"></div>
-</div></header>
+<header class="band">
+  <div class="wrap">
+    <h1>Find the beat <span lang="zh-CN">找节拍</span></h1>
+    <p>Let the page listen to a song, or choose a song file. It finds the tempo, every beat and the bar lines, then counts along with the music.</p>
+    <div class="go">
+      <button class="big" id="listen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Listen</button>
+      <label class="big alt" id="pick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="17" cy="16" r="3" fill="currentColor"/></svg>Choose a song file<input type="file" id="file" accept="audio/*,video/mp4,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.webm"></label>
+      <button class="link" id="sample" type="button">Try a sample song</button>
+    </div>
+    <p class="small">Your music stays on this device: nothing is uploaded. The first time, the page downloads its beat model (43 MB) and keeps it for next time.</p>
+  </div>
+</header>
 
-<main class="band"><div class="wrap" id="main">
-<div class="top">
-<div><h2 id="title"></h2><p class="about" id="about"></p></div>
-<div class="ctl">
-<button id="play" type="button" aria-pressed="false">▶ Play</button>
-<div class="seg" role="radiogroup" aria-label="Speed">
-<label><input type="radio" name="sp" id="sp50" value="0.5"><span>0.5×</span></label><label><input type="radio" name="sp" id="sp75" value="0.75"><span>0.75×</span></label><label><input type="radio" name="sp" id="sp100" value="1" checked><span>1×</span></label>
-</div>
-</div>
-</div>
-<div class="ctl">
-<div class="seg" role="radiogroup" aria-label="Notation">
-<label><input type="radio" name="vw" id="vboth" value="both" checked><span>Both 两种</span></label><label><input type="radio" name="vw" id="vjp" value="jp"><span>简谱 only</span></label><label><input type="radio" name="vw" id="vst" value="st"><span>五线谱 only</span></label>
-</div>
-</div>
+<main class="band">
+  <div class="wrap">
+    <section class="panel" id="err" role="alert" hidden></section>
 
-<div class="panel"><div class="ph"><h3>Moving score</h3><span>Each bar is a note, placed by pitch. The gold line is what you hear now, as in the Listening Room.</span></div><svg id="roll" role="img" aria-label="Piano-roll view of the melody"></svg></div>
-<div class="panel" id="jpp"><div class="ph"><h3>简谱 Numbered notation</h3></div><div id="jphead"></div><div id="jp"></div></div>
-<div class="panel" id="stp"><div class="ph"><h3>五线谱 Staff notation</h3></div><div id="staff">Loading the staff…</div></div>
-</div></main>
+    <section class="panel" id="rec" hidden>
+      <h2>Listening…</h2>
+      <p class="sub">Hold the device near the speaker. 20 to 30 seconds is enough; it stops by itself at 60 seconds.</p>
+      <div id="recTime">0:00</div>
+      <div class="bar" id="level"><i></i></div>
+      <p class="sub" id="recModel"></p>
+      <div class="row">
+        <button class="btn main" id="stop" type="button">Stop and find the beat</button>
+        <button class="btn" id="cancel" type="button">Cancel</button>
+      </div>
+    </section>
 
-<section class="band" style="background:var(--red2)"><div class="wrap">
-<h2 class="sec">How to read 简谱</h2>
-<p class="note">Numbers are scale steps: 1 is do, 5 is sol. "1 = C" at the top says which key do is in. Lengths are counted in beats, with one plain number as one beat.</p>
-<div class="legend" id="legend"></div>
-</div></section>
+    <section class="panel" id="busy" hidden>
+      <h2 id="busyTitle">Finding the beat</h2>
+      <div class="bar" id="busyBar"><i></i></div>
+      <p class="sub" id="busyText"></p>
+    </section>
 
-<footer class="band"><div class="wrap">
-<h2 class="sec" style="font-size:24px">Where the notes come from</h2>
-<p class="note">Notes and lyrics are copied from the LilyPond scores on Wikipedia, converted by a script, and checked against Wikipedia's own rendered images of the same scores. The lyrics of 送别 and 康定情歌 are shown in simplified characters; Wikipedia gives them in traditional characters. Playback uses a simple built-in synthesizer.</p>
-<ul id="srcs"></ul>
-<p class="note">License: the scores and lyrics are adapted from the Wikipedia articles listed above, which are shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. This page's versions of them are shared under the same license.</p>
-</div></footer>
+    <section class="panel empty" id="result">
+      <div class="top">
+        <div>
+          <h2 id="name">No song yet</h2>
+          <p class="sub" id="meta">Choose Listen or a song file to start.</p>
+        </div>
+        <div class="ctl">
+          <button class="btn main" id="play" type="button" disabled>Play</button>
+          <div class="seg" role="radiogroup" aria-label="What to hear">
+            <label><input type="radio" name="hear" value="both" checked><span>Music and clicks</span></label>
+            <label><input type="radio" name="hear" value="music"><span>Music</span></label>
+            <label><input type="radio" name="hear" value="clicks"><span>Clicks</span></label>
+          </div>
+        </div>
+      </div>
+      <dl class="figs">
+        <div><dt>Tempo <span lang="zh-CN">速度</span></dt><dd id="fTempo">–</dd></div>
+        <div><dt>Time signature <span lang="zh-CN">拍号</span></dt><dd id="fMeter">–</dd></div>
+        <div><dt>Bars <span lang="zh-CN">小节</span></dt><dd id="fBars">–</dd></div>
+        <div><dt>Beats <span lang="zh-CN">拍</span></dt><dd id="fBeats">–</dd></div>
+      </dl>
+      <div class="stage">
+        <div>
+          <div id="pulse" aria-hidden="true"><b class="d">1</b><b>2</b><b>3</b><b>4</b></div>
+          <div id="barno" aria-live="off">Bar –</div>
+        </div>
+        <canvas id="lane" aria-label="Beats around the current moment"></canvas>
+      </div>
+      <canvas id="over" tabindex="0" aria-label="Whole song. Click to jump; left and right arrow keys move 5 seconds."></canvas>
+      <div class="legend"><span><i class="d"></i>First beat of a bar</span><span><i></i>Other beats</span><span><i class="p"></i>Now</span></div>
+      <div class="row">
+        <button class="btn" id="copy" type="button" disabled>Copy beat times</button>
+        <span class="sub" id="copied" aria-live="polite"></span>
+      </div>
+    </section>
 
-<script type="application/json" id="data">[{"id":"molihua","meter":[2,2],"tonic":"C","tempo":106,"bars":12,"notes":[{"mark":"rs","at":"0"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/4","start":"0","bar":0,"syl":true,"lyr":["好"],"py":"hǎo"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","start":"1/4","bar":0,"syl":true,"lyr":["一"],"py":"yī"},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/8","start":"3/8","bar":0,"syl":true,"lyr":["朵"],"py":"duǒ"},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"1/2","bar":0,"syl":true,"lyr":["美"],"py":"měi"},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","slur_end":true,"start":"5/8","bar":0,"syl":false},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","start":"3/4","bar":0,"syl":true,"lyr":["丽"],"py":"lì"},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","start":"7/8","bar":0,"syl":true,"lyr":["的"],"py":"de"},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"1","bar":1,"syl":true,"lyr":["茉"],"py":"mò"},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"5/4","bar":1,"syl":true,"lyr":["莉"],"py":"li"},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"11/8","bar":1,"syl":false},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"3/2","bar":1,"syl":true,"lyr":["花"],"py":"huā"},{"rest":true,"dur":"1/4","start":"7/4","bar":1},{"mark":"re","at":"2"},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"2","bar":2,"syl":true,"lyr":["芬"],"py":"fēn"},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"9/4","bar":2,"syl":true,"lyr":["芳"],"py":"fāng"},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"5/2","bar":2,"syl":true,"lyr":["美"],"py":"měi"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"11/4","bar":2,"syl":true,"lyr":["丽"],"py":"lì"},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"23/8","bar":2,"syl":false},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"3","bar":3,"syl":true,"lyr":["满"],"py":"mǎn"},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"13/4","bar":3,"syl":true,"lyr":["枝"],"py":"zhī"},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/2","start":"7/2","bar":3,"syl":true,"lyr":["桠"],"py":"yā"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/4","start":"4","bar":4,"syl":true,"lyr":["又"],"py":"yòu"},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"17/4","bar":4,"syl":true,"lyr":["香"],"py":"xiāng"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"35/8","bar":4,"syl":false},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"9/2","bar":4,"syl":true,"lyr":["又"],"py":"yòu"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"19/4","bar":4,"syl":true,"lyr":["白"],"py":"bái"},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"39/8","bar":4,"syl":false},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/4","start":"5","bar":5,"syl":true,"lyr":["人"],"py":"rén"},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"21/4","bar":5,"syl":true,"lyr":["人"],"py":"rén"},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"43/8","bar":5,"syl":false},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/2","start":"11/2","bar":5,"syl":true,"lyr":["夸"],"py":"kuā"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"6","bar":6,"syl":true,"lyr":["让"],"py":"ràng"},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"49/8","bar":6,"syl":false},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"25/4","bar":6,"syl":true,"lyr":["我"],"py":"wǒ"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"51/8","bar":6,"syl":false},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"3/8","start":"13/2","bar":6,"syl":true,"lyr":["来"],"py":"lái"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","start":"55/8","bar":6,"syl":true,"lyr":["将"],"py":"jiāng"},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"7","bar":7,"syl":true,"lyr":["你"],"py":"nǐ"},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"29/4","bar":7,"syl":true,"lyr":["摘"],"py":"zhāi"},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","slur_end":true,"start":"59/8","bar":7,"syl":false},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/2","start":"15/2","bar":7,"syl":true,"lyr":["下"],"py":"xià"},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/4","start":"8","bar":8,"syl":true,"lyr":["送"],"py":"sòng"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"33/4","bar":8,"syl":true,"lyr":["给"],"py":"gěi"},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"67/8","bar":8,"syl":false},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"17/2","bar":8,"syl":true,"lyr":["别"],"py":"bié"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"69/8","bar":8,"syl":false},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"35/4","bar":8,"syl":true,"lyr":["人"],"py":"rén"},{"midi":57,"step":5,"octave":3,"alter":0,"dur":"1/8","slur_end":true,"start":"71/8","bar":8,"syl":false},{"midi":55,"step":4,"octave":3,"alter":0,"dur":"1/2","start":"9","bar":9,"syl":true,"lyr":["家"],"py":"jiā"},{"midi":57,"step":5,"octave":3,"alter":0,"dur":"1/4","start":"19/2","bar":9,"syl":true,"lyr":["茉"],"py":"mò"},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/4","start":"39/4","bar":9,"syl":true,"lyr":["莉"],"py":"li"},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"3/8","start":"10","bar":10,"syl":true,"lyr":["花"],"py":"huā"},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","start":"83/8","bar":10,"syl":true,"lyr":["呀"],"py":"ya"},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"21/2","bar":10,"syl":true,"lyr":["茉"],"py":"mò"},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"85/8","bar":10,"syl":false},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"43/4","bar":10,"syl":true,"lyr":["莉"],"py":"li"},{"midi":57,"step":5,"octave":3,"alter":0,"dur":"1/8","slur_end":true,"start":"87/8","bar":10,"syl":false},{"midi":55,"step":4,"octave":3,"alter":0,"dur":"1/2","start":"11","bar":11,"syl":true,"lyr":["花"],"py":"huā"},{"rest":true,"dur":"1/2","start":"23/2","bar":11}],"abc":"X:1\nM:2/2\nL:1/16\nQ:1/4=106\nK:C\n|: E4 E2G2 (A2c2) c2A2 | G4 (G2A2) G4 z4 :| G4 G4 G4 (E2G2) | A4 A4 G8 |\nw: 好 一 朵 美 _ 丽 的 茉 莉 _ 花 芬 芳 美 丽 _ 满 枝 桠\nw: hǎo yī duǒ měi _ lì de mò li _ huā fēn fāng měi lì _ mǎn zhī yā\nE4 (D2E2) G4 (E2D2) | C4 (C2D2) C8 | (E2D2) (C2E2) D6 E2 | G4 (A2c2) G8 |\nw: 又 香 _ 又 白 _ 人 人 _ 夸 让 _ 我 _ 来 将 你 摘 _ 下\nw: yòu xiāng _ yòu bái _ rén rén _ kuā ràng _ wǒ _ lái jiāng nǐ zhāi _ xià\nD4 (E2G2) (D2E2) (C2A,2) | G,8 A,4 C4 | D6 E2 (C2D2) (C2A,2) | G,8 z8 |]\nw: 送 给 _ 别 _ 人 _ 家 茉 莉 花 呀 茉 _ 莉 _ 花\nw: sòng gěi _ bié _ rén _ jiā mò li huā ya mò _ li _ huā","zh":"茉莉花","py":"Mòlìhuā","en":"Jasmine Flower","about":"Folk song from the Jiangnan region, usually dated to the 18th century.","src":"https://en.wikipedia.org/wiki/Mo_Li_Hua","srcname":"Wikipedia: Mo Li Hua (Melody section)"},{"id":"songbie","meter":[4,4],"tonic":"C","tempo":96,"bars":16,"notes":[{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"0","bar":0,"syl":true,"lyr":["长"]},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"1/4","bar":0,"syl":true,"lyr":["亭"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"3/8","bar":0,"syl":false},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/2","start":"1/2","bar":0,"syl":true,"lyr":["外，"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"1","bar":1,"syl":true,"lyr":["古"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/4","start":"5/4","bar":1,"syl":true,"lyr":["道"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/2","start":"3/2","bar":1,"syl":true,"lyr":["边，"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"2","bar":2,"syl":true,"lyr":["芳"]},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"9/4","bar":2,"syl":true,"lyr":["草"]},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"19/8","bar":2,"syl":false},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/4","start":"5/2","bar":2,"syl":true,"lyr":["碧"]},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"11/4","bar":2,"syl":true,"lyr":["连"]},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"23/8","bar":2,"syl":false},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"3/4","start":"3","bar":3,"syl":true,"lyr":["天。"]},{"rest":true,"dur":"1/4","start":"15/4","bar":3},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"4","bar":4,"syl":true,"lyr":["晚"]},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"17/4","bar":4,"syl":true,"lyr":["风"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"35/8","bar":4,"syl":false},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"3/8","start":"9/2","bar":4,"syl":true,"lyr":["拂"]},{"midi":71,"step":6,"octave":4,"alter":0,"dur":"1/8","start":"39/8","bar":4,"syl":true,"lyr":["柳"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"5","bar":5,"syl":true,"lyr":["笛"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/4","start":"21/4","bar":5,"syl":true,"lyr":["声"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/2","start":"11/2","bar":5,"syl":true,"lyr":["残，"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"6","bar":6,"syl":true,"lyr":["夕"]},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"25/4","bar":6,"syl":true,"lyr":["阳"]},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"51/8","bar":6,"syl":false},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"3/8","start":"13/2","bar":6,"syl":true,"lyr":["山"]},{"midi":59,"step":6,"octave":3,"alter":0,"dur":"1/8","start":"55/8","bar":6,"syl":true,"lyr":["外"]},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"3/4","start":"7","bar":7,"syl":true,"lyr":["山。"]},{"rest":true,"dur":"1/4","start":"31/4","bar":7},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"8","bar":8,"syl":true,"lyr":["天"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/4","start":"33/4","bar":8,"syl":true,"lyr":["之"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/2","start":"17/2","bar":8,"syl":true,"lyr":["涯，"]},{"midi":71,"step":6,"octave":4,"alter":0,"dur":"1/4","start":"9","bar":9,"syl":true,"lyr":["地"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"37/4","bar":9,"syl":true,"lyr":["之"]},{"midi":71,"step":6,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"75/8","bar":9,"syl":false},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/2","start":"19/2","bar":9,"syl":true,"lyr":["角，"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"10","bar":10,"syl":true,"lyr":["知"]},{"midi":71,"step":6,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"81/8","bar":10,"syl":false},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","slur_start":true,"start":"41/4","bar":10,"syl":true,"lyr":["交"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"83/8","bar":10,"syl":false},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"21/2","bar":10,"syl":true,"lyr":["半"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"85/8","bar":10,"syl":false},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"43/4","bar":10,"syl":true,"lyr":["零"]},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"87/8","bar":10,"syl":false},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"3/4","start":"11","bar":11,"syl":true,"lyr":["落。"]},{"rest":true,"dur":"1/4","start":"47/4","bar":11},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"12","bar":12,"syl":true,"lyr":["一"]},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"49/4","bar":12,"syl":true,"lyr":["瓢"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"99/8","bar":12,"syl":false},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"3/8","start":"25/2","bar":12,"syl":true,"lyr":["浊"]},{"midi":71,"step":6,"octave":4,"alter":0,"dur":"1/8","start":"103/8","bar":12,"syl":true,"lyr":["酒"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"13","bar":13,"syl":true,"lyr":["尽"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/4","start":"53/4","bar":13,"syl":true,"lyr":["余"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/2","start":"27/2","bar":13,"syl":true,"lyr":["欢，"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"14","bar":14,"syl":true,"lyr":["今"]},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/8","slur_start":true,"start":"57/4","bar":14,"syl":true,"lyr":["宵"]},{"midi":64,"step":2,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"115/8","bar":14,"syl":false},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"3/8","start":"29/2","bar":14,"syl":true,"lyr":["别"]},{"midi":59,"step":6,"octave":3,"alter":0,"dur":"1/8","start":"119/8","bar":14,"syl":true,"lyr":["梦"]},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"3/4","start":"15","bar":15,"syl":true,"lyr":["寒。"]},{"rest":true,"dur":"1/4","start":"63/4","bar":15}],"abc":"X:1\nM:4/4\nL:1/16\nQ:1/4=96\nK:C\nG4 (E2G2) c8 | A4 c4 G8 | G4 (C2D2) E4 (D2C2) | D12 z4 |\nw: 长 亭 _ 外， 古 道 边， 芳 草 _ 碧 连 _ 天。\nG4 (E2G2) c6 B2 | A4 c4 G8 | G4 (D2E2) F6 B,2 | C12 z4 |\nw: 晚 风 _ 拂 柳 笛 声 残， 夕 阳 _ 山 外 山。\nA4 c4 c8 | B4 (A2B2) c8 | (A2B2) (c2A2) (A2G2) (E2C2) | D12 z4 |\nw: 天 之 涯， 地 之 _ 角， 知 _ 交 _ 半 _ 零 _ 落。\nG4 (E2G2) c6 B2 | A4 c4 G8 | G4 (D2E2) F6 B,2 | C12 z4 |]\nw: 一 瓢 _ 浊 酒 尽 余 欢， 今 宵 _ 别 梦 寒。","zh":"送别","py":"Sòngbié","en":"Farewell","about":"Words by Li Shutong (李叔同), set to the American song \"Dreaming of Home and Mother\" by John P. Ordway. Taught in Chinese schools from the 1920s to the 1940s.","src":"https://zh.wikipedia.org/wiki/送别_(歌曲)","srcname":"Wikipedia (Chinese): 送别 (歌曲), 旋律"},{"id":"kangding","meter":[2,4],"tonic":"F","tempo":78,"bars":13,"notes":[{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","start":"0","bar":0,"syl":true,"lyr":["跑","李","一","世"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","start":"1/8","bar":0,"syl":true,"lyr":["马","家","来","间"]},{"midi":74,"step":1,"octave":5,"alter":0,"dur":"1/8","start":"1/4","bar":0,"syl":true,"lyr":["溜","溜","溜","溜"]},{"midi":74,"step":1,"octave":5,"alter":0,"dur":"1/16","start":"3/8","bar":0,"syl":true,"lyr":["溜","溜","溜","溜"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/16","start":"7/16","bar":0,"syl":true,"lyr":["的","的","的","的"]},{"midi":74,"step":1,"octave":5,"alter":0,"dur":"3/16","slur_start":true,"start":"1/2","bar":1,"syl":true,"lyr":["山","大","看","女"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/16","slur_end":true,"start":"11/16","bar":1,"syl":false},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"3/4","bar":1,"syl":true,"lyr":["上","姐","上","子"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","start":"1","bar":2,"syl":true,"lyr":["一","人","人","任"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","start":"9/8","bar":2,"syl":true,"lyr":["朵","才","才","我"]},{"midi":74,"step":1,"octave":5,"alter":0,"dur":"1/8","start":"5/4","bar":2,"syl":true,"lyr":["溜","溜","溜","溜"]},{"midi":74,"step":1,"octave":5,"alter":0,"dur":"1/16","start":"11/8","bar":2,"syl":true,"lyr":["溜","溜","溜","溜"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/16","start":"23/16","bar":2,"syl":true,"lyr":["的","的","的","的"]},{"midi":74,"step":1,"octave":5,"alter":0,"dur":"1/8","start":"3/2","bar":3,"syl":true,"lyr":["云","好","好","爱"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"3/8","start":"13/8","bar":3,"syl":true,"lyr":["哟","哟","哟","哟"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","start":"2","bar":4,"syl":true,"lyr":["端","张","二","世"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","start":"17/8","bar":4,"syl":true,"lyr":["端","家","来","间"]},{"midi":74,"step":1,"octave":5,"alter":0,"dur":"1/8","start":"9/4","bar":4,"syl":true,"lyr":["溜","溜","溜","溜"]},{"midi":74,"step":1,"octave":5,"alter":0,"dur":"1/16","start":"19/8","bar":4,"syl":true,"lyr":["溜","溜","溜","溜"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/16","start":"39/16","bar":4,"syl":true,"lyr":["的","的","的","的"]},{"midi":74,"step":1,"octave":5,"alter":0,"dur":"1/8","slur_start":true,"start":"5/2","bar":5,"syl":true,"lyr":["照","大","看","男"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","slur_end":true,"start":"21/8","bar":5,"syl":false},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"11/4","bar":5,"syl":true,"lyr":["在","哥","上","子"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","start":"3","bar":6,"syl":true,"lyr":["康","看","会","任"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","start":"25/8","bar":6,"syl":true,"lyr":["定","上","当","你"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/16","slur_start":true,"start":"13/4","bar":6,"syl":true,"lyr":["溜","溜","溜","溜"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/16","slur_end":true,"start":"53/16","bar":6,"syl":false},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/16","start":"27/8","bar":6,"syl":true,"lyr":["溜","溜","溜","溜"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/16","start":"55/16","bar":6,"syl":true,"lyr":["的","的","的","的"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/8","start":"7/2","bar":7,"syl":true,"lyr":["城","她","家","求"]},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"3/8","start":"29/8","bar":7,"syl":true,"lyr":["哟","哟","哟","哟"]},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"1/8","start":"4","bar":8,"syl":true,"lyr":["月","月","月","月"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"3/8","start":"33/8","bar":8,"syl":true,"lyr":["亮","亮","亮","亮"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","slur_start":true,"start":"9/2","bar":9,"syl":true,"lyr":["弯","弯","弯","弯"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"3/8","slur_end":true,"start":"37/8","bar":9,"syl":false},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/16","slur_start":true,"start":"5","bar":10,"syl":true,"lyr":["弯","弯","弯","弯"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/16","start":"81/16","bar":10,"syl":false},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"3/8","slur_end":true,"start":"41/8","bar":10,"syl":false},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","start":"11/2","bar":11,"syl":true,"lyr":["康","看","会","任"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/8","start":"45/8","bar":11,"syl":true,"lyr":["定","上","当","你"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/16","slur_start":true,"start":"23/4","bar":11,"syl":true,"lyr":["溜","溜","溜","溜"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/16","slur_end":true,"start":"93/16","bar":11,"syl":false},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/16","start":"47/8","bar":11,"syl":true,"lyr":["溜","溜","溜","溜"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/16","start":"95/16","bar":11,"syl":true,"lyr":["的","的","的","的"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/8","start":"6","bar":12,"syl":true,"lyr":["城","她","家","求"]},{"midi":62,"step":1,"octave":4,"alter":0,"dur":"3/8","start":"49/8","bar":12,"syl":true,"lyr":["哟","哟","哟","哟"]}],"abc":"X:1\nM:2/4\nL:1/16\nQ:1/4=78\nK:F\nA2c2 d2dc | (d3A) G4 | A2c2 d2dc | d2 A6 |\nw: 跑 马 溜 溜 的 山 _ 上 一 朵 溜 溜 的 云 哟\nw: 李 家 溜 溜 的 大 _ 姐 人 才 溜 溜 的 好 哟\nw: 一 来 溜 溜 的 看 _ 上 人 才 溜 溜 的 好 哟\nw: 世 间 溜 溜 的 女 _ 子 任 我 溜 溜 的 爱 哟\nA2c2 d2dc | (d2A2) G4 | c2A2 (GA)GF | G2 D6 |\nw: 端 端 溜 溜 的 照 _ 在 康 定 溜 _ 溜 的 城 哟\nw: 张 家 溜 溜 的 大 _ 哥 看 上 溜 _ 溜 的 她 哟\nw: 二 来 溜 溜 的 看 _ 上 会 当 溜 _ 溜 的 家 哟\nw: 世 间 溜 溜 的 男 _ 子 任 你 溜 _ 溜 的 求 哟\nD2 G6 | (c2 A6) | (GF D6) | c2A2 (GA)GF | G2 D6 |]\nw: 月 亮 弯 _ 弯 _ _ 康 定 溜 _ 溜 的 城 哟\nw: 月 亮 弯 _ 弯 _ _ 看 上 溜 _ 溜 的 她 哟\nw: 月 亮 弯 _ 弯 _ _ 会 当 溜 _ 溜 的 家 哟\nw: 月 亮 弯 _ 弯 _ _ 任 你 溜 _ 溜 的 求 哟","zh":"康定情歌","py":"Kāngdìng qínggē","en":"Kangding Love Song","about":"Adapted in 1946 by Wu Wenji (吴文季) from a local folk song, 跑马溜溜的山上, collected around Kangding.","src":"https://zh.wikipedia.org/wiki/康定情歌","srcname":"Wikipedia (Chinese): 康定情歌, 歌词与旋律"},{"id":"tigers","meter":[4,4],"tonic":"F","tempo":102,"bars":8,"notes":[{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/4","start":"0","bar":0,"syl":true,"lyr":["两"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"1/4","bar":0,"syl":true,"lyr":["只"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"1/2","bar":0,"syl":true,"lyr":["老"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/4","start":"3/4","bar":0,"syl":true,"lyr":["虎"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/4","start":"1","bar":1,"syl":true,"lyr":["两"]},{"midi":67,"step":4,"octave":4,"alter":0,"dur":"1/4","start":"5/4","bar":1,"syl":true,"lyr":["只"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"3/2","bar":1,"syl":true,"lyr":["老"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/4","start":"7/4","bar":1,"syl":true,"lyr":["虎"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"2","bar":2,"syl":true,"lyr":["跑"]},{"midi":70,"step":6,"octave":4,"alter":-1,"dur":"1/4","start":"9/4","bar":2,"syl":true,"lyr":["得"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/2","start":"5/2","bar":2,"syl":true,"lyr":["快"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"3","bar":3,"syl":true,"lyr":["跑"]},{"midi":70,"step":6,"octave":4,"alter":-1,"dur":"1/4","start":"13/4","bar":3,"syl":true,"lyr":["得"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/2","start":"7/2","bar":3,"syl":true,"lyr":["快"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","start":"4","bar":4,"syl":true,"lyr":["一"]},{"midi":74,"step":1,"octave":5,"alter":0,"dur":"1/8","start":"33/8","bar":4,"syl":true,"lyr":["只"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","start":"17/4","bar":4,"syl":true,"lyr":["没"]},{"midi":70,"step":6,"octave":4,"alter":-1,"dur":"1/8","start":"35/8","bar":4,"syl":true,"lyr":["有"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"9/2","bar":4,"syl":true,"lyr":["耳"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/4","start":"19/4","bar":4,"syl":true,"lyr":["朵"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","start":"5","bar":5,"syl":true,"lyr":["一"]},{"midi":74,"step":1,"octave":5,"alter":0,"dur":"1/8","start":"41/8","bar":5,"syl":true,"lyr":["只"]},{"midi":72,"step":0,"octave":5,"alter":0,"dur":"1/8","start":"21/4","bar":5,"syl":true,"lyr":["没"]},{"midi":70,"step":6,"octave":4,"alter":-1,"dur":"1/8","start":"43/8","bar":5,"syl":true,"lyr":["有"]},{"midi":69,"step":5,"octave":4,"alter":0,"dur":"1/4","start":"11/2","bar":5,"syl":true,"lyr":["尾"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/4","start":"23/4","bar":5,"syl":true,"lyr":["巴"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/4","start":"6","bar":6,"syl":true,"lyr":["真"]},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/4","start":"25/4","bar":6,"syl":true,"lyr":["奇"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/2","start":"13/2","bar":6,"syl":true,"lyr":["怪"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/4","start":"7","bar":7,"syl":true,"lyr":["真"]},{"midi":60,"step":0,"octave":4,"alter":0,"dur":"1/4","start":"29/4","bar":7,"syl":true,"lyr":["奇"]},{"midi":65,"step":3,"octave":4,"alter":0,"dur":"1/2","start":"15/2","bar":7,"syl":true,"lyr":["怪"]}],"abc":"X:1\nM:4/4\nL:1/16\nQ:1/4=102\nK:F\nF4 G4 A4 F4 | F4 G4 A4 F4 | A4 B4 c8 | A4 B4 c8 |\nw: 两 只 老 虎 两 只 老 虎 跑 得 快 跑 得 快\nc2d2 c2B2 A4 F4 | c2d2 c2B2 A4 F4 | F4 C4 F8 | F4 C4 F8 |]\nw: 一 只 没 有 耳 朵 一 只 没 有 尾 巴 真 奇 怪 真 奇 怪","zh":"两只老虎","py":"Liǎng zhī lǎohǔ","en":"Two Tigers","about":"Nursery rhyme sung to the tune of \"Frère Jacques\".","src":"https://en.wikipedia.org/wiki/Fr%C3%A8re_Jacques","srcname":"Wikipedia: Frère Jacques (melody); Two Tigers (words)","src2":"https://en.wikipedia.org/wiki/Two_Tigers_(nursery_rhyme)"}]</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.7.3/abcjs-basic-min.min.js"></script>
-<script>
-{
-const S = JSON.parse(document.getElementById('data').textContent);
-const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fr = s => { const [a, b] = String(s).split('/').map(Number); return b ? a / b : a; };
-const TON = {C: 0, F: 3}, TONMIDI = {C: 60, F: 65};
-const MAJ = [0, 2, 4, 5, 7, 9, 11];
-let cur = 0, speed = 1, seq = [], jpEls = [], stEls = [], rollEls = [], play = null, ctx = null, lastK = -1, total = 0;
+    <section class="panel">
+      <h2>How well it works</h2>
+      <p class="sub">The page uses Beat This!, a beat-tracking network from JKU Linz (2024), with a bar-tracking step that picks 3 or 4 beats a bar. It was tested on 300 song clips with hand-marked beats (the GTZAN set, 30 from each of 10 genres), none of which the network saw in training. On 301 of 304 test songs, this page placed exactly the same beats as the original Python version.</p>
+      <div class="cols2">
+        <div>
+          <h3>On 300 clips</h3>
+          <div class="meter">
+          <span>Tempo right (within 4%)</span><span><i style="width:83.0%"></i></span><output>83.0%</output>
+          <span>Tempo right, or 2×, ½×, 3× or ⅓×</span><span><i style="width:94.7%"></i></span><output>94.7%</output>
+          <span>Time signature right</span><span><i style="width:94.2%"></i></span><output>94.2%</output>
+          <span>Clips with most beats placed right</span><span><i style="width:73.3%"></i></span><output>73.3%</output>
+          </div>
+          <p class="note">"Placed right" means at least 80% of beats within 70 ms of the hand-marked beat. The time signature figure uses the 294 clips with marked bars.</p>
+        </div>
+        <div>
+          <h3>Beat score by genre (out of 100)</h3>
+          <div class="meter">
+          <span>Hip-hop</span><span><i style="width:98.5%"></i></span><output>98.5</output>
+          <span>Disco</span><span><i style="width:97.0%"></i></span><output>97.0</output>
+          <span>Pop</span><span><i style="width:96.7%"></i></span><output>96.7</output>
+          <span>Country</span><span><i style="width:94.9%"></i></span><output>94.9</output>
+          <span>Reggae</span><span><i style="width:93.8%"></i></span><output>93.8</output>
+          <span>Rock</span><span><i style="width:85.4%"></i></span><output>85.4</output>
+          <span>Blues</span><span><i style="width:76.6%"></i></span><output>76.6</output>
+          <span>Metal</span><span><i style="width:74.7%"></i></span><output>74.7</output>
+          <span>Classical</span><span><i style="width:66.2%"></i></span><output>66.2</output>
+          <span>Jazz</span><span><i style="width:65.5%"></i></span><output>65.5</output>
+          </div>
+        </div>
+      </div>
+      <div class="cols" style="margin-top:18px">
+        <div><h3>Works best</h3><p>Music with a steady beat: pop, hip-hop, dance, country, reggae and most rock.</p></div>
+        <div><h3>Less reliable</h3><p>Jazz and classical music, where the tempo bends or swings, and very quiet or very noisy recordings.</p></div>
+        <div><h3>Good to know</h3><p>Bars are counted as 3 or 4 beats, so music in 6/8 shows as 3/4 or 4/4 at a different speed. A tempo that looks twice or half too fast is the most common mistake.</p></div>
+      </div>
+    </section>
+  </div>
+</main>
 
-function prep(sg) {
-  let di = 0; const barLen = sg.meter[0] / sg.meter[1];
-  sg.notes.forEach(n => { if (!n.mark) { n.di = di++; n.q = fr(n.dur) * 4; n.t = fr(n.start) * 4; } });
-  sg.count = di;
-  // play order: write out the repeat
-  const out = []; let i = 0, rs = -1; const done = new Set();
-  while (i < sg.notes.length) {
-    const n = sg.notes[i];
-    if (n.mark === 'rs') { rs = i; i++; continue; }
-    if (n.mark === 're') { if (!done.has(i)) { done.add(i); i = rs + 1; continue; } i++; continue; }
-    out.push(n); i++;
-  }
-  let t = 0; sg.seq = out.map(n => { const e = {n, t, q: n.q}; t += n.q; return e; });
-  sg.total = t;
-}
-S.forEach(prep);
+<footer class="band">
+  <div class="wrap">
+    <p>Beat model: Beat This! by Francesco Foscarin, Jan Schlüter and Gerhard Widmer (ISMIR 2024), MIT license. Bar tracking follows madmom's DBN (BSD license). Runs on onnxruntime-web (MIT license). Details in LICENSES.md.</p>
+    <p>Also on this site: <a href="songs/">four classic Chinese songs in 简谱 and staff notation</a>, with playback.</p>
+    <p>Sample song: an excerpt of "Stars Collide" by Josh Woodward (Breadcrumbs, 2009), free download at <a href="https://www.joshwoodward.com/">joshwoodward.com</a>, licensed <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</p>
+  </div>
+</footer>
 
-function slot(n, tonic, opt = {}) {
-  // one jianpu symbol: digit with octave dots, underlines, dot or dashes, lyrics
-  const q = n.q; let u = 0, dot = '', dashes = 0;
-  if (q < 1) { u = q <= 0.375 ? 2 : 1; if (q === 0.75 || q === 0.375) dot = '·'; }
-  else { const w = Math.floor(q); if (q - w === 0.5) dot = '·'; dashes = w - 1; }
-  let digit = '0', hi = 0, lo = 0;
-  if (!n.rest) {
-    const idx = n.octave * 7 + n.step - (4 * 7 + TON[tonic]);
-    const oc = Math.floor(idx / 7), deg = ((idx % 7) + 7) % 7;
-    const want = TONMIDI[tonic] + 12 * oc + MAJ[deg];
-    const acc = n.midi - want;
-    digit = (acc > 0 ? '♯' : acc < 0 ? '♭' : '') + (deg + 1);
-    hi = Math.max(0, oc); lo = Math.max(0, -oc);
-  }
-  const lyr = opt.verses ? Array.from({length: opt.verses}, (_, v) => `<span class="l">${n.syl && n.lyr ? esc(n.lyr[v]) : ''}</span>`).join('') : '';
-  const py = opt.py ? `<span class="l py">${n.syl && n.py ? esc(n.py) : ''}</span>` : '';
-  const empty = (opt.verses ? Array.from({length: opt.verses}, () => '<span class="l"></span>').join('') : '') + (opt.py ? '<span class="l py"></span>' : '');
-  let h = `<span class="s u${u}" ${n.di != null ? `data-di="${n.di}"` : ''}><span class="t">${'•'.repeat(hi)}</span><span class="d">${digit}${dot}</span><span class="b">${'•'.repeat(lo)}</span>${lyr}${py}</span>`;
-  for (let k = 0; k < dashes; k++) h += `<span class="s u0"><span class="t"></span><span class="d">${n.rest ? '0' : '–'}</span><span class="b"></span>${empty}</span>`;
-  return {h, u};
-}
-
-function jianpu(sg) {
-  const barLen = sg.meter[0] / sg.meter[1] * 4;
-  const verses = Math.max(...sg.notes.map(n => (n.lyr || []).length));
-  const py = sg.notes.some(n => n.py);
-  const bars = Array.from({length: sg.bars}, () => []);
-  const rsB = new Set(), reB = new Set();
-  sg.notes.forEach(n => {
-    if (n.mark) { const b = Math.round(fr(n.at) * 4 / barLen); n.mark === 'rs' ? rsB.add(b) : reB.add(b - 1); }
-    else bars[n.bar].push(n);
-  });
-  $('#jphead').innerHTML = `<b>1 = ${sg.tonic}</b> &nbsp; ${sg.meter[0]}/${sg.meter[1]} &nbsp; ♩ = ${sg.tempo}`;
-  $('#jp').innerHTML = bars.map((bar, b) => {
-    let html = rsB.has(b) ? '<span class="rep">‖:</span>' : '';
-    let grp = [], gBeat = null;
-    const flush = () => { if (grp.length) html += `<span class="g">${grp.join('')}</span>`; grp = []; gBeat = null; };
-    bar.forEach(n => {
-      const beat = Math.floor((n.t - b * barLen) + 1e-9);
-      const {h} = slot(n, sg.tonic, {verses, py});
-      if (n.q < 1 && gBeat === beat) grp.push(h);
-      else { flush(); grp.push(h); gBeat = n.q < 1 ? beat : null; if (n.q >= 1) flush(); }
-    });
-    flush();
-    if (reB.has(b)) html += '<span class="rep">:‖</span>';
-    return `<span class="bar${b === sg.bars - 1 ? ' fin' : ''}" data-b="${b}">${html}</span>`;
-  }).join('');
-  jpEls = [...document.querySelectorAll('#jp [data-di]')];
-  drawSlurs(sg);
-}
-
-function drawSlurs(sg) {
-  document.querySelectorAll('#jp .slur').forEach(e => e.remove());
-  let start = null;
-  sg.notes.forEach(n => {
-    if (n.mark || n.rest) return;
-    if (n.slur_start) start = n;
-    if (n.slur_end && start) {
-      const a = jpEls[start.di], z = jpEls[n.di];
-      const bar = a.closest('.bar');
-      if (bar === z.closest('.bar')) {
-        const ra = a.getBoundingClientRect(), rz = z.getBoundingClientRect(), rb = bar.getBoundingClientRect();
-        const s = document.createElement('span'); s.className = 'slur';
-        s.style.left = (ra.left - rb.left + 3) + 'px'; s.style.width = Math.max(10, rz.right - ra.left - 6) + 'px';
-        bar.appendChild(s);
-      }
-      start = null;
-    }
-  });
-}
-
-function staff(sg) {
-  const el = $('#staff');
-  if (!window.ABCJS) { el.textContent = 'The staff view needs the abcjs library, which did not load.'; stEls = []; return; }
-  const w = el.clientWidth || 600;
-  ABCJS.renderAbc(el, sg.abc, {add_classes: true, foregroundColor: 'currentColor', staffwidth: Math.max(260, w - 24), paddingleft: 0, paddingright: 0, paddingtop: 4, paddingbottom: 4,
-    wrap: {minSpacing: 1.7, maxSpacing: 2.7, preferredMeasuresPerLine: w > 700 ? 4 : 2}});
-  const els = [...el.querySelectorAll('.abcjs-note, .abcjs-rest')];
-  stEls = els.length === sg.count ? els : [];
-}
-
-let rollGeom = null;
-function roll(sg) {
-  const svg = $('#roll'); const W = svg.clientWidth || 600, H = 120, pad = 8;
-  const ps = sg.seq.filter(e => !e.n.rest).map(e => e.n.midi);
-  const lo = Math.min(...ps) - 1, hi = Math.max(...ps) + 1;
-  const x = t => pad + t / sg.total * (W - 2 * pad), y = m => pad + (hi - m) / (hi - lo) * (H - 2 * pad - 6);
-  const barQ = sg.meter[0] / sg.meter[1] * 4;
-  let h = '';
-  for (let t = 0; t <= sg.total + 1e-9; t += barQ) h += `<line class="bl" x1="${x(t)}" x2="${x(t)}" y1="0" y2="${H}"/>`;
-  sg.seq.forEach((e, k) => { if (!e.n.rest) h += `<rect class="nt" data-k="${k}" x="${x(e.t) + 1}" y="${y(e.n.midi)}" width="${Math.max(3, x(e.t + e.q) - x(e.t) - 2)}" height="6" rx="2"/>`; });
-  h += `<line class="phd" id="ph" x1="${x(0)}" x2="${x(0)}" y1="0" y2="${H}" opacity="0"/>`;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = h;
-  rollEls = []; svg.querySelectorAll('.nt').forEach(r => rollEls[+r.dataset.k] = r);
-  rollGeom = {x};
-}
-
-function legend() {
-  const mk = (o) => slot(Object.assign({octave: 4, step: 4, alter: 0, midi: 67, syl: false}, o), 'C').h;
-  const L = [
-    [mk({q: 1}), 'One beat (a quarter note).'],
-    [mk({q: 0.5}) + mk({q: 0.5, step: 5, midi: 69}), 'One underline: half a beat each. Lines join inside a beat.'],
-    [mk({q: 0.25}), 'Two underlines: a quarter of a beat.'],
-    [mk({q: 1.5}), 'A dot after the number: one and a half beats.'],
-    [mk({q: 2}), 'Each dash adds one beat. This is 2 beats.'],
-    [mk({q: 1, octave: 5, step: 0, midi: 72}) + mk({q: 1, octave: 3, step: 4, midi: 55}), 'Dot above: one octave up. Dot below: one octave down.'],
-    [mk({q: 1, rest: true}), '0 is a rest: one beat of silence.'],
-    ['<span class="rep" style="padding:0">‖: :‖</span>', 'Repeat signs: play the bars between them twice.'],
-  ];
-  $('#legend').innerHTML = L.map(([ex, t]) => `<div><span class="ex">${ex}</span><p>${t}</p></div>`).join('');
-}
-
-function stop() {
-  if (play) {
-    cancelAnimationFrame(play.raf); const m = play.master; play = null;
-    try { m.gain.setTargetAtTime(0, ctx.currentTime, 0.02); } catch (e) {}
-    setTimeout(() => { try { m.disconnect(); } catch (e) {} }, 250);
-  }
-  mark(-1); const ph = $('#ph'); if (ph) ph.setAttribute('opacity', 0);
-  $('#play').textContent = '▶ Play'; $('#play').setAttribute('aria-pressed', 'false');
-}
-
-function mark(k) {
-  if (k === lastK) return;
-  const sg = S[cur];
-  if (lastK >= 0) { const e = sg.seq[lastK]; jpEls[e.n.di]?.classList.remove('on'); stEls[e.n.di]?.classList.remove('on'); rollEls[lastK]?.classList.remove('on'); }
-  if (k >= 0) { const e = sg.seq[k]; jpEls[e.n.di]?.classList.add('on'); stEls[e.n.di]?.classList.add('on'); rollEls[k]?.classList.add('on'); }
-  lastK = k;
-}
-
-function tone(m, st, d, out) {
-  const f = 440 * 2 ** ((m - 69) / 12);
-  [['triangle', 1, 0.5], ['sine', 2, 0.12]].forEach(([type, mul, amp]) => {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type; o.frequency.value = f * mul;
-    g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(amp, st + 0.012);
-    g.gain.setTargetAtTime(amp * 0.35, st + 0.012, 0.3); g.gain.setTargetAtTime(0, st + Math.max(0.03, d - 0.02), 0.04);
-    o.connect(g); g.connect(out); o.start(st); o.stop(st + d + 0.35);
-  });
-}
-
-function start() {
-  const sg = S[cur];
-  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) { $('#play').textContent = 'No sound here'; return; }
-  const q = 60 / sg.tempo / speed, t0 = ctx.currentTime + 0.12;
-  const master = ctx.createGain(); master.gain.value = 0.3; master.connect(ctx.destination);
-  sg.seq.forEach(e => { if (!e.n.rest) tone(e.n.midi, t0 + e.t * q, e.q * q, master); });
-  play = {t0, q, master, raf: 0};
-  $('#play').textContent = '■ Stop'; $('#play').setAttribute('aria-pressed', 'true');
-  const ph = $('#ph'); ph.setAttribute('opacity', 1);
-  const tick = () => {
-    if (!play) return;
-    const t = (ctx.currentTime - t0) / q;
-    if (t >= sg.total) { stop(); return; }
-    let k = sg.seq.findIndex(e => t >= e.t && t < e.t + e.q);
-    mark(t < 0 ? -1 : k);
-    const xx = rollGeom.x(Math.max(0, t)); ph.setAttribute('x1', xx); ph.setAttribute('x2', xx);
-    play.raf = requestAnimationFrame(tick);
-  };
-  play.raf = requestAnimationFrame(tick);
-}
-
-function show(i) {
-  stop(); cur = i; lastK = -1; const sg = S[i];
-  document.querySelectorAll('#chips button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
-  $('#title').innerHTML = `${esc(sg.zh)}<small>${esc(sg.py)} · ${esc(sg.en)}</small>`;
-  $('#about').innerHTML = `${esc(sg.about)} Source: <a href="${esc(sg.src)}">${esc(sg.srcname)}</a>.`;
-  roll(sg); jianpu(sg); staff(sg);
-}
-
-$('#chips').innerHTML = S.map((s, i) => `<button type="button" id="song-${s.id}" aria-pressed="false"><b>${esc(s.zh)}</b>${esc(s.en)}</button>`).join('');
-document.querySelectorAll('#chips button').forEach((b, i) => b.addEventListener('click', () => { show(i); try { location.hash = S[i].id; } catch (e) {} }));
-$('#play').addEventListener('click', () => { play ? stop() : start(); });
-document.querySelectorAll('input[name=sp]').forEach(r => r.addEventListener('change', () => { speed = +r.value; if (play) { stop(); start(); } }));
-const setView = v => { const m = $('#main'); m.classList.toggle('v-jp', v === 'jp'); m.classList.toggle('v-st', v === 'st'); try { localStorage.setItem('cn-songs-view', v); } catch (e) {} if (v !== 'jp') staff(S[cur]); if (v !== 'st') drawSlurs(S[cur]); };
-document.querySelectorAll('input[name=vw]').forEach(r => r.addEventListener('change', () => setView(r.value)));
-$('#srcs').innerHTML = S.map(s => `<li>${esc(s.zh)}: <a href="${esc(s.src)}">${esc(s.srcname)}</a>${s.src2 ? `; words: <a href="${esc(s.src2)}">Wikipedia: Two Tigers (nursery rhyme)</a>, simplified Chinese lyrics` : ''}</li>`).join('');
-legend();
-
-let v0 = 'both'; try { v0 = localStorage.getItem('cn-songs-view') || 'both'; } catch (e) {}
-const want = S.findIndex(s => '#' + s.id === location.hash);
-show(want >= 0 ? want : 0);
-if (v0 !== 'both') { const r = document.getElementById(v0 === 'jp' ? 'vjp' : 'vst'); if (r) { r.checked = true; setView(v0); } }
-
-window.addEventListener('hashchange', () => { const k = S.findIndex(s => '#' + s.id === location.hash); if (k >= 0 && k !== cur) show(k); });
-let rt = 0; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { const sg = S[cur]; roll(sg); drawSlurs(sg); staff(sg); if (lastK >= 0) { const k = lastK; lastK = -1; mark(k); } }, 150); });
-ro.observe($('#main'));
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => drawSlurs(S[cur]));
-}
-</script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
